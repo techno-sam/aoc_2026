@@ -21,7 +21,29 @@ fn example_results() -> Vec<usize> {
     vec![3, 2, 5, 4, 1, 1]
 }
 
-const PART2: bool = false;
+#[allow(dead_code)]
+fn example2() -> String {
+    "
+rro??
+?g
+?g???
+??r?????
+??g?
+??
+yy?v?o
+???v
+b?g??
+?y??v?or
+????r?o
+??
+?????
+?r??v?r
+"
+    .trim_matches('\n')
+    .to_owned()
+}
+
+const PART2: bool = true;
 
 fn main() {
     println!("AOC 2026 Day 04");
@@ -48,7 +70,7 @@ fn test_p1() {
 #[test]
 fn test_p2() {
     if PART2 {
-        assert_eq!(part2(&example()), 42);
+        assert_eq!(part2(&example2()), 16);
     }
 }
 
@@ -149,5 +171,9 @@ fn part1(data: &str) -> usize {
 }
 
 fn part2(data: &str) -> usize {
-    todo!();
+    let mut b = Barcode::parse(&data.replace('\n', ""));
+
+    b.reduce_simple();
+
+    b.0.len()
 }
