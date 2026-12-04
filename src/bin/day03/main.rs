@@ -95,7 +95,95 @@ fn example_thirty() -> String {
     .to_owned()
 }
 
-const PART2: bool = false;
+#[allow(dead_code)]
+fn examples_2_one() -> Vec<String> {
+    "
+#...#
+.....
+.....
+.....
+#...#
+
+.#...
+....#
+.....
+#....
+...#.
+
+..#..
+.....
+#...#
+.....
+..#..
+
+....#..
+.......
+#......
+.......
+......#
+.......
+..#....
+"
+    .trim_matches('\n')
+    .split("\n\n")
+    .map(|v| v.trim_matches('\n').to_owned())
+    .collect()
+}
+
+#[allow(dead_code)]
+fn examples_2_six() -> Vec<String> {
+    "
+#..#..#
+.......
+.......
+#..#..#
+.......
+.......
+#..#..#
+
+..#....
+....#..
+.#....#
+...#...
+#....#.
+..#....
+....#..
+"
+    .trim_matches('\n')
+    .split("\n\n")
+    .map(|v| v.trim_matches('\n').to_owned())
+    .collect()
+}
+
+#[allow(dead_code)]
+fn example_2_five() -> String {
+    "
+#.###
+.##.#
+##.##
+.#.#.
+.##.#
+"
+    .trim_matches('\n')
+    .to_owned()
+}
+
+#[allow(dead_code)]
+fn example_2_196() -> String {
+    "
+#######
+#######
+#######
+#######
+#######
+#######
+#######
+"
+    .trim_matches('\n')
+    .to_owned()
+}
+
+const PART2: bool = true;
 
 fn main() {
     println!("AOC 2026 Day 03");
@@ -125,7 +213,14 @@ fn test_p1() {
 #[test]
 fn test_p2() {
     if PART2 {
-        //assert_eq!(part2(&example()), 42);
+        for example in examples_2_one() {
+            assert_eq!(part2(&example), 1);
+        }
+        for example in examples_2_six() {
+            assert_eq!(part2(&example), 6);
+        }
+        assert_eq!(part2(&example_2_five()), 5);
+        assert_eq!(part2(&example_2_196()), 196);
     }
 }
 
@@ -165,5 +260,29 @@ fn part1(data: &str) -> usize {
 }
 
 fn part2(data: &str) -> usize {
-    todo!();
+    let grid: Vec<Vec<Tile>> = data
+        .split('\n')
+        .map(|v| v.chars().map(Tile::decode).collect())
+        .collect();
+    let rows = grid.len();
+    let cols = grid[0].len();
+    let mut total = 0;
+
+    for r in 0..(rows - 1) {
+        for c in 0..(cols - 1) {
+            for offset in 1..(rows - r).min(cols - c) {
+                for rot in 0..offset {
+                    if grid[r][c + rot] == Tile::Tree
+                        && grid[r + offset - rot][c] == Tile::Tree
+                        && grid[r + rot][c + offset] == Tile::Tree
+                        && grid[r + offset][c + offset - rot] == Tile::Tree
+                    {
+                        total += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    total
 }
