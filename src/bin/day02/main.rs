@@ -22,7 +22,17 @@ fn example3() -> String {
     "vvvvvv".to_owned()
 }
 
-const PART2: bool = false;
+#[allow(dead_code)]
+fn example_p2() -> Vec<(&'static str, usize)> {
+    vec![
+        ("rybryb", 32),
+        ("vrvbvg", 33),
+        ("groovyyoyo", 55),
+        ("roygbvroygbvroygbv", 103),
+    ]
+}
+
+const PART2: bool = true;
 
 fn main() {
     println!("AOC 2026 Day 02");
@@ -48,7 +58,9 @@ fn test_p1() {
 #[test]
 fn test_p2() {
     if PART2 {
-        assert_eq!(part2(&example1()), 42);
+        for (data, expected) in example_p2() {
+            assert_eq!(part2(data), expected);
+        }
     }
 }
 
@@ -61,6 +73,11 @@ enum Color {
     Green = ('g', 3),
     Blue = ('b', 4),
     Violet = ('v', 5),
+}
+
+fn dist_from_to(current: Color, goal: Color) -> usize {
+    let dist = (goal.value() + 6 - current.value()) % 6;
+    if dist == 0 { 6 } else { dist }
 }
 
 struct Program(Vec<Color>);
@@ -77,9 +94,7 @@ fn part1(data: &str) -> usize {
     let mut total = 0;
 
     for goal in program.0 {
-        let dist = (goal.value() + 6 - current.value()) % 6;
-        total += if dist == 0 { 6 } else { dist };
-
+        total += dist_from_to(current, goal);
         current = goal;
     }
 
@@ -87,5 +102,20 @@ fn part1(data: &str) -> usize {
 }
 
 fn part2(data: &str) -> usize {
-    todo!();
+    let mut program = Program::parse(data);
+    let mut current = Color::Red;
+    let mut total = 0;
+
+    while let Some((best_idx, _)) = program
+        .0
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, goal)| dist_from_to(current, **goal))
+    {
+        let goal = program.0.remove(best_idx);
+        total += dist_from_to(current, goal);
+        current = goal;
+    }
+
+    total
 }
