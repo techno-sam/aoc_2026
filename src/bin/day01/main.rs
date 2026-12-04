@@ -29,7 +29,7 @@ fn example() -> String {
     .to_owned()
 }
 
-const PART2: bool = false;
+const PART2: bool = true;
 
 fn main() {
     println!("AOC 2026 Day 01");
@@ -52,7 +52,7 @@ fn test_p1() {
 #[test]
 fn test_p2() {
     if PART2 {
-        assert_eq!(part2(&example()), 42);
+        assert_eq!(part2(&example()), 193050);
     }
 }
 
@@ -71,5 +71,15 @@ fn part1(data: &str) -> usize {
 }
 
 fn part2(data: &str) -> usize {
-    todo!();
+    let ids = data.lines().map(|v| v.parse::<usize>().unwrap());
+
+    let mut count = HashMap::new();
+    for id in ids {
+        count.entry(id).and_modify(|e| *e += 1).or_insert(1);
+    }
+
+    let mut most = count.iter().collect::<Vec<_>>();
+    most.sort_unstable_by_key(|(_, count)| **count);
+
+    most.into_iter().map(|(v, _)| *v).take(3).product()
 }
