@@ -18,7 +18,7 @@ fn example() -> String {
     .to_owned()
 }
 
-const PART2: bool = false;
+const PART2: bool = true;
 
 fn main() {
     println!("AOC 2026 Day 05");
@@ -50,7 +50,7 @@ fn test_p1() {
 #[test]
 fn test_p2() {
     if PART2 {
-        assert_eq!(part2(&example()), 42);
+        assert_eq!(part2(&example()), 35332647);
     }
 }
 
@@ -92,6 +92,16 @@ impl Button {
         }
         val
     }
+
+    /// variant of [`Self::apply`] that doesn't exceed 4 digits
+    fn apply2(&self, val: usize) -> usize {
+        let new = self.apply(val);
+        if new > 9999 {
+            val
+        } else {
+            new
+        }
+    }
 }
 
 impl Button {
@@ -125,6 +135,20 @@ fn part1(data: &str) -> usize {
     reached.iter().sum()
 }
 
+fn produce2(start: usize, buttons: &[Button], reached: &mut HashSet<usize>) {
+    if !reached.insert(start) {
+        // don't run again for already-handled values
+        return;
+    }
+
+    for button in buttons {
+        produce2(button.apply2(start), buttons, reached);
+    }
+}
+
 fn part2(data: &str) -> usize {
-    todo!();
+    let buttons = parse_complete(&mut separated_list1(space1, Button::parse), data);
+    let mut reached = HashSet::new();
+    produce2(0, &buttons, &mut reached);
+    reached.iter().sum()
 }
