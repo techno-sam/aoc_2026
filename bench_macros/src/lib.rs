@@ -69,13 +69,13 @@ fn setup_day_(input: TokenStream) -> Result<TokenStream, Error> {
             #main_rs
 
             #[inline]
-            pub(super) fn part1_mock(data: &str) -> usize {
-                part1(data)
+            pub(super) fn part1_mock(data: &str) {
+                std::hint::black_box(part1(data));
             }
 
             #[inline]
-            pub(super) fn part2_mock(data: &str) -> usize {
-                part2(data)
+            pub(super) fn part2_mock(data: &str) {
+                std::hint::black_box(part2(data));
             }
         }
 

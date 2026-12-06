@@ -1,4 +1,4 @@
-use std::{collections::{HashMap, HashSet}, hash::Hash, ops::{Add, AddAssign, Div, DivAssign, Index, IndexMut, Mul, MulAssign, Sub, SubAssign}, slice::SliceIndex};
+use std::{collections::{HashMap, HashSet}, fmt, hash::Hash, ops::{Add, AddAssign, Div, DivAssign, Index, IndexMut, Mul, MulAssign, Sub, SubAssign}, slice::SliceIndex};
 
 use avl::AvlTreeSet;
 
@@ -292,6 +292,12 @@ impl<T> From<(T, T)> for Point<T> {
 impl<T> From<Point<T>> for (T, T) {
     fn from(value: Point<T>) -> Self {
         (value.x, value.y)
+    }
+}
+
+impl<T> fmt::Display for Point<T> where T: fmt::Display {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "({}, {})", self.x, self.y)
     }
 }
 
