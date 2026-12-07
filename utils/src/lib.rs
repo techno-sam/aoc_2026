@@ -297,7 +297,11 @@ impl<T> From<Point<T>> for (T, T) {
 
 impl<T> fmt::Display for Point<T> where T: fmt::Display {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "({}, {})", self.x, self.y)
+        if f.alternate() {
+            write!(f, "({}, {})", self.x, self.y)
+        } else {
+            write!(f, "{},{}", self.x, self.y)
+        }
     }
 }
 
