@@ -11,7 +11,7 @@ use nom::{
     multi::separated_list1,
     sequence::{preceded, separated_pair},
 };
-use utils::{Point, highlight, parse_complete};
+use utils::{Point, parse_complete};
 
 type Pt = Point<isize>;
 
@@ -83,7 +83,6 @@ enum InstructionType {
     IsAt { x: usize, y: usize },
     Offset { x: isize, y: isize, from: Tag },
     Between { a: Tag, b: Tag },
-    Beyond { base: Tag, halfway: Tag },
 }
 
 impl InstructionType {
@@ -93,7 +92,6 @@ impl InstructionType {
             InstructionType::IsAt { .. } => vec![],
             InstructionType::Offset { from, .. } => vec![from.clone()],
             InstructionType::Between { a, b } => vec![a.clone(), b.clone()],
-            InstructionType::Beyond { base, halfway } => vec![base.clone(), halfway.clone()],
         }
     }
 }
@@ -154,11 +152,6 @@ impl Instruction {
                 let b = *locations.get(b)?;
                 locations.insert(self.location.clone(), (a + b) / 2);
             }
-            InstructionType::Beyond { base, halfway } => {
-                let base = *locations.get(base)?;
-                let halfway = *locations.get(halfway)?;
-                locations.insert(self.location.clone(), (halfway * 2) - base);
-            }
         }
         Some(())
     }
@@ -203,117 +196,6 @@ fn part2(data: &str) -> Pt {
         &mut separated_list1(complete::line_ending, Instruction::parse),
         data,
     );
-    let mut beyonds = Vec::new();
-    for instr in &instrs {
-        match &instr.at {
-            InstructionType::Between { a, b } => {
-                beyonds.push(Instruction {
-                    location: b.to_string(),
-                    at: InstructionType::Beyond {
-                        base: a.to_string(),
-                        halfway: instr.location.to_string(),
-                    },
-                });
-                beyonds.push(Instruction {
-                    location: a.to_string(),
-                    at: InstructionType::Beyond {
-                        base: b.to_string(),
-                        halfway: instr.location.to_string(),
-                    },
-                });
-            }
-            InstructionType::Offset { x, y, from } => beyonds.push(Instruction {
-                location: from.to_string(),
-                at: InstructionType::Offset {
-                    x: -x,
-                    y: -y,
-                    from: instr.location.to_string(),
-                },
-            }),
-            _ => (),
-        }
-    }
-    instrs.extend(beyonds);
-
-    let mut instr_for = HashMap::new();
-    for instr in instrs {
-        instr_for
-            .entry(instr.location.clone())
-            .or_insert_with(Vec::new)
-            .push(instr);
-    }
-
-    let mut frontier = VecDeque::new();
-    let mut is_ats = Vec::new();
-    let mut needed = Vec::new();
-    frontier.push_back("X".to_string());
-
-    //while let Some(instrs) = frontier.pop_front().and_then(|loc| instr_for.remove(&loc)) {
-    while let Some(loc) = frontier.pop_front() {
-        let Some(instrs) = instr_for.remove(&loc) else {
-            //println!("no instrs for {loc}");
-            continue;
-        };
-        for instr in instrs {
-            frontier.extend(instr.at.prereqs());
-            if matches!(instr.at, InstructionType::IsAt { .. }) {
-                is_ats.push(instr);
-            } else {
-                needed.push(instr);
-            }
-        }
-    }
-
-    needed.extend(is_ats);
-    needed.extend(instr_for.into_values().flatten());
-
-    let mut locations = HashMap::new();
-
-    let needed = needed;
-    let mut i = 1_usize;
-    loop {
-        let mut needed = needed.clone();
-        let mut any = false;
-
-        let n = needed.len();
-        let mut j = 0_usize;
-
-        while let Some(needed) = needed.pop() {
-            j += 1;
-            if locations.contains_key(&needed.location) {
-                continue;
-            }
-
-            let applied = needed.apply(&mut locations).is_some();
-
-            println!("[{j}/{n}] {needed:?} applied: {applied}");
-            let reqs = needed.at.prereqs();
-            if !reqs.is_empty() {
-                print!("  ");
-                for req in reqs {
-                    let (r, g, b) = if locations.contains_key(&req) {
-                        (0, 125, 0)
-                    } else {
-                        (125, 0, 0)
-                    };
-                    print!(" {}", highlight(&req, true, r, g, b));
-                }
-                println!();
-            }
-            any |= applied;
-        }
-
-        if !any {
-            break;
-        }
-
-        i += 1;
-        println!("\n\n\n\n\n\n\n\n\n\n");
-        println!("=============================================================================");
-        println!("Try {i}");
-        println!("=============================================================================");
-        println!("\n\n\n\n\n\n\n\n\n\n");
-    }
-
-    *locations.get("X").unwrap()
+    // TODO: build a giant system of equations
+    todo!()
 }
