@@ -2,6 +2,8 @@ use std::{collections::{HashMap, HashSet}, fmt, hash::Hash, ops::{Add, AddAssign
 
 use avl::AvlTreeSet;
 
+pub mod matrix;
+
 #[inline]
 #[must_use]
 pub fn parse_complete<'a, P, O>(parser: &mut P, input: &'a str) -> O where P: nom::Parser<&'a str, Output = O, Error: std::fmt::Debug> {
