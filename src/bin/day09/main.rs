@@ -1,16 +1,25 @@
 use std::{
+    collections::VecDeque,
     fmt::{self, Write},
     fs,
     ops::{Index, IndexMut, Neg},
 };
 
 use char_enum_impl::{char_enum, data_enum};
-use utils::Point;
+use utils::{Color, Point, RESET, fg_string};
 
 macro_rules! pt {
     ($x:expr, $y:expr) => {
         Point { x: $x, y: $y }
     };
+
+    ($p:expr => $t:ty) => {{
+        let p = $p;
+        Point {
+            x: p.x as $t,
+            y: p.y as $t,
+        }
+    }};
 }
 
 #[allow(dead_code)]
@@ -27,7 +36,25 @@ L..7..
     .to_owned()
 }
 
-const PART2: bool = false;
+#[allow(dead_code)]
+fn example_large() -> String {
+    "
+..........
+.|.F..|...
+..|....-..
+...L.F-..J
+L...#...-.
+.....-...|
+..7#L..|..
+|.........
+..||..-.-.
+..........
+"
+    .trim_matches('\n')
+    .to_owned()
+}
+
+const PART2: bool = true;
 
 fn main() {
     println!("AOC 2026 Day 09");
@@ -72,7 +99,14 @@ fn test_p1() {
 #[test]
 fn test_p2() {
     if PART2 {
-        assert_eq!(part2(&example()), 42);
+        assert_eq!(part2(&example()), 662985);
+    }
+}
+
+#[test]
+fn test_p2_large() {
+    if PART2 {
+        assert_eq!(part2(&example_large()), 2663193);
     }
 }
 
@@ -97,6 +131,20 @@ impl Dir {
             Dir::Down => pt!(0, 1),
             Dir::Left => pt!(-1, 0),
         }
+    }
+
+    fn shift(self, p: Point<usize>) -> Point<usize> {
+        let p = pt!(p.x as isize, p.y as isize);
+        let p = p + self.offset();
+        pt!(p.x as usize, p.y as usize)
+    }
+
+    fn vec_to_mask(v: &[Self]) -> u8 {
+        v.iter().map(|v| v.value()).fold(0, |acc, e| acc | e)
+    }
+
+    fn mask_to_vec(mask: u8) -> Vec<Self> {
+        Self::all().filter(|v| v.value() & mask != 0).collect()
     }
 }
 
@@ -191,6 +239,20 @@ impl fmt::Display for Trace {
 
 struct Board {
     data: Box<[Option<Trace>]>,
+    groups: Box<[Option<usize>]>,
+    next_group: usize,
+    rows: usize,
+    cols: usize,
+}
+
+struct GroupRef<'a> {
+    groups: &'a [Option<usize>],
+    rows: usize,
+    cols: usize,
+}
+
+struct GroupRefMut<'a> {
+    groups: &'a mut [Option<usize>],
     rows: usize,
     cols: usize,
 }
@@ -207,7 +269,49 @@ impl Board {
             })
         }));
 
-        Self { data, rows, cols }
+        let groups = Box::from_iter(std::iter::repeat_n(None, rows * cols));
+
+        Self {
+            data,
+            groups,
+            next_group: 0,
+            rows,
+            cols,
+        }
+    }
+
+    fn groups(&self) -> GroupRef<'_> {
+        GroupRef {
+            groups: &self.groups,
+            rows: self.rows,
+            cols: self.cols,
+        }
+    }
+
+    fn groups_mut(&mut self) -> GroupRefMut<'_> {
+        GroupRefMut {
+            groups: &mut self.groups,
+            rows: self.rows,
+            cols: self.cols,
+        }
+    }
+
+    fn forced_connected(&self, p: Point<usize>) -> Vec<Dir> {
+        let p = pt!(p => isize);
+        Dir::all()
+            .filter(|d| {
+                self[p + d.offset()].map(|t| t.conmask() & (-*d).value() != 0) == Some(true)
+            })
+            .collect()
+    }
+
+    fn forced_disconnected(&self, p: Point<usize>) -> Vec<Dir> {
+        let p = pt!(p => isize);
+        Dir::all()
+            .filter(|d| {
+                self[p + d.offset()].map(|t| t.conmask() & (-*d).value() != 0) == Some(false)
+            })
+            .collect()
     }
 
     /// Fill in every fully-constrained trace
@@ -217,49 +321,24 @@ impl Board {
 
         for row in 0..self.rows {
             for col in 0..self.cols {
-                let p = pt!(col as isize, row as isize);
+                let p = pt!(col, row);
                 if self[p].is_some() {
                     continue;
                 }
 
-                let constraints: Vec<_> = Dir::all()
-                    .map(|d| {
-                        (
-                            d,
-                            self[p + d.offset()].map(|t| t.conmask() & (-d).value() != 0),
-                        )
-                    })
-                    .collect();
-
-                let constrained_false: Vec<_> = constraints
-                    .iter()
-                    .filter(|(_, o)| *o == Some(false))
-                    .map(|(d, _)| *d)
-                    .collect();
-
+                let constrained_false = self.forced_disconnected(p);
                 if constrained_false.len() == 2 {
-                    let mask = constrained_false
-                        .into_iter()
-                        .map(|d| d.value())
-                        .fold(0, |acc, e| acc | e);
+                    let mask = Dir::vec_to_mask(&constrained_false);
                     let mask = 0b1111 ^ mask;
-                    self[pt!(col, row)] = Some(Trace::from_mask(mask).unwrap());
+                    self[p] = Some(Trace::from_mask(mask).unwrap());
                     any = true;
                     continue;
                 }
 
-                let constrained_true: Vec<_> = constraints
-                    .iter()
-                    .filter(|(_, o)| *o == Some(true))
-                    .map(|(d, _)| *d)
-                    .collect();
-
+                let constrained_true = self.forced_connected(p);
                 if constrained_true.len() == 2 {
-                    let mask = constrained_true
-                        .into_iter()
-                        .map(|d| d.value())
-                        .fold(0, |acc, e| acc | e);
-                    self[pt!(col, row)] = Some(Trace::from_mask(mask).unwrap());
+                    let mask = Dir::vec_to_mask(&constrained_true);
+                    self[p] = Some(Trace::from_mask(mask).unwrap());
                     any = true;
                     continue;
                 }
@@ -288,6 +367,131 @@ impl Board {
         }
 
         total
+    }
+
+    fn flood_group(&mut self, group: usize, start: Point<usize>) {
+        let mut frontier = VecDeque::new();
+        frontier.push_back(start);
+
+        let mut first = true;
+        while let Some(p) = frontier.pop_front() {
+            if !first && self.groups()[p] == Some(group) {
+                continue;
+            }
+            first = false;
+
+            let Some((da, db)) = self[p].and_then(|t| t.connections()) else {
+                continue;
+            };
+            self.groups_mut()[p] = Some(group);
+            frontier.push_back(da.shift(p));
+            frontier.push_back(db.shift(p));
+        }
+    }
+
+    fn assign_groups(&mut self) {
+        for row in 0..self.rows {
+            for col in 0..self.cols {
+                let p = pt!(col, row);
+                if self.groups()[p].is_some() {
+                    continue;
+                }
+
+                let Some(_) = self[p].and_then(|t| t.connections()) else {
+                    continue;
+                };
+
+                let group = self.next_group;
+                self.next_group += 1;
+                self.flood_group(group, p);
+            }
+        }
+    }
+
+    fn step_grouped_traces(&mut self) -> bool {
+        let mut any = false;
+
+        for row in 0..self.rows {
+            for col in 0..self.cols {
+                let p = pt!(col, row);
+                if self[p].is_some() {
+                    continue;
+                }
+
+                macro_rules! assign {
+                    ($t:expr) => {
+                        let group = self.next_group;
+                        self.next_group += 1;
+                        assign!($t, group);
+                    };
+                    ($t:expr, $group:expr) => {
+                        self[p] = Some($t);
+                        self.flood_group($group, p);
+                        any = true;
+                    };
+                }
+
+                let constrained_false = self.forced_disconnected(p);
+                if constrained_false.len() == 2 {
+                    let mask = Dir::vec_to_mask(&constrained_false) ^ 0b1111;
+                    let t = Trace::from_mask(mask).unwrap();
+                    assign!(t);
+                    continue;
+                }
+
+                let constrained_true = self.forced_connected(p);
+                if constrained_true.len() == 2 {
+                    let group = self.groups()[constrained_true[0].shift(p)].unwrap();
+                    let mask = Dir::vec_to_mask(&constrained_true);
+                    let t = Trace::from_mask(mask).unwrap();
+                    assign!(t, group);
+                    continue;
+                }
+
+                if constrained_true.len() == 1 {
+                    let group = self.groups()[constrained_true[0].shift(p)].unwrap();
+
+                    let true_mask = Dir::vec_to_mask(&constrained_true);
+                    let false_mask = Dir::vec_to_mask(&constrained_false);
+                    let mut possibilities = 0b1111 & !true_mask & !false_mask;
+
+                    for dir in Dir::mask_to_vec(possibilities) {
+                        let candidate = dir.shift(p);
+
+                        // we can mark the candidate invalid if:
+                        // 1. it already has >=2 constrained_true (so we would force a T)
+                        // 2. it already has =1 constrained_true in our group (causes loop)
+
+                        let candi_constr_true = self.forced_connected(candidate);
+                        match candi_constr_true.len() {
+                            2.. => possibilities &= !dir.value(),
+                            1 => {
+                                let adj = candi_constr_true[0].shift(candidate);
+                                let adj_group = self.groups()[adj];
+                                if adj_group == Some(group) {
+                                    possibilities &= !dir.value();
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+
+                    if possibilities.count_ones() == 1 {
+                        let mask = true_mask | possibilities;
+                        let t = Trace::from_mask(mask).unwrap();
+                        assign!(t, group);
+                        continue;
+                    }
+                }
+            }
+        }
+
+        any
+    }
+
+    #[allow(dead_code)]
+    fn fill_grouped_traces(&mut self) {
+        while self.step_grouped_traces() {}
     }
 }
 
@@ -327,6 +531,34 @@ impl Index<Point<isize>> for Board {
     }
 }
 
+impl<'a> Index<Point<usize>> for GroupRef<'a> {
+    type Output = Option<usize>;
+
+    fn index(&self, index: Point<usize>) -> &Self::Output {
+        assert!(index.x < self.cols);
+        assert!(index.y < self.rows);
+        &self.groups[index.y * self.cols + index.x]
+    }
+}
+
+impl<'a> Index<Point<usize>> for GroupRefMut<'a> {
+    type Output = Option<usize>;
+
+    fn index(&self, index: Point<usize>) -> &Self::Output {
+        assert!(index.x < self.cols);
+        assert!(index.y < self.rows);
+        &self.groups[index.y * self.cols + index.x]
+    }
+}
+
+impl<'a> IndexMut<Point<usize>> for GroupRefMut<'a> {
+    fn index_mut(&mut self, index: Point<usize>) -> &mut Self::Output {
+        assert!(index.x < self.cols);
+        assert!(index.y < self.rows);
+        &mut self.groups[index.y * self.cols + index.x]
+    }
+}
+
 impl fmt::Display for Board {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if !f.alternate() {
@@ -340,12 +572,23 @@ impl fmt::Display for Board {
                 f.write_char('░')?;
             }
             for col in 0..self.cols {
+                if !f.alternate()
+                    && let Some(group) = self.groups()[pt!(col, row)]
+                {
+                    let c = Color::random_from_seed(group);
+                    f.write_str(&fg_string(c))?;
+                }
+
                 match self[pt!(col, row)] {
                     Some(t) if f.alternate() => write!(f, "{:#}", t),
                     Some(t) => write!(f, "{}", t),
                     None if f.alternate() => f.write_char('.'),
                     None => f.write_char('·'),
-                }?
+                }?;
+
+                if !f.alternate() {
+                    f.write_str(RESET)?;
+                }
             }
             if !f.alternate() {
                 f.write_char('░')?;
@@ -381,5 +624,21 @@ fn part1(data: &str) -> usize {
 }
 
 fn part2(data: &str) -> usize {
-    todo!();
+    let mut board = Board::parse(data);
+    board.fill_traces();
+    board.assign_groups();
+
+    /*[bench exclude]*/
+    {
+        println!("{}", board);
+    }
+
+    while board.step_grouped_traces() {
+        /*[bench exclude]*/
+        {
+            println!("{}", board);
+        }
+    }
+
+    board.print_time()
 }
